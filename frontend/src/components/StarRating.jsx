@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useState } from 'react';
 
 const STAR_PATH =
@@ -26,6 +27,7 @@ function Star({ fill, sizeClass }) {
  * - Interactive mode: pass `onChange` to make stars clickable (whole numbers).
  */
 export default function StarRating({ value = 0, onChange, size = 'md', className = '' }) {
+  const { t } = useLanguage();
   const [hover, setHover] = useState(0);
   const interactive = typeof onChange === 'function';
   const sizeClass = size === 'lg' ? 'w-7 h-7' : size === 'sm' ? 'w-3.5 h-3.5' : 'w-5 h-5';
@@ -33,7 +35,7 @@ export default function StarRating({ value = 0, onChange, size = 'md', className
 
   if (!interactive) {
     return (
-      <span className={`inline-flex items-center gap-0.5 ${className}`} aria-label={`${value} out of 5 stars`}>
+      <span className={`inline-flex items-center gap-0.5 ${className}`} aria-label={t('{value} out of 5 stars', { value })}>
         {[1, 2, 3, 4, 5].map((i) => (
           <Star key={i} fill={shown - (i - 1)} sizeClass={sizeClass} />
         ))}
@@ -42,14 +44,14 @@ export default function StarRating({ value = 0, onChange, size = 'md', className
   }
 
   return (
-    <span className={`inline-flex items-center gap-1 ${className}`} role="radiogroup" aria-label="Your rating">
+    <span className={`inline-flex items-center gap-1 ${className}`} role="radiogroup" aria-label={t("Your rating")}>
       {[1, 2, 3, 4, 5].map((i) => (
         <button
           key={i}
           type="button"
           role="radio"
           aria-checked={value === i}
-          aria-label={`${i} star${i > 1 ? 's' : ''}`}
+          aria-label={t(i === 1 ? '{count} star' : '{count} stars', { count: i })}
           onMouseEnter={() => setHover(i)}
           onMouseLeave={() => setHover(0)}
           onClick={() => onChange(i)}

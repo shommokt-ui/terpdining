@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiGet, apiPost, apiPut, apiDelete } from '../api';
 import DailySummary from '../components/DailySummary';
@@ -52,6 +53,7 @@ function goalsEmpty(g) {
 }
 
 export default function TrackerPage() {
+  const { t } = useLanguage();
   const today = localDateStr();
   const { user } = useAuth();
   const toast = useToast();
@@ -119,7 +121,7 @@ export default function TrackerPage() {
 
   function persistGoals(next) {
     if (!user) {
-      toast('Sign in to save your goals');
+      toast(t("Sign in to save your goals"));
       return;
     }
     const hasAny = next && Object.values(next).some((v) => v > 0);
@@ -164,7 +166,7 @@ export default function TrackerPage() {
 
   async function handleLog(item) {
     if (!user) {
-      toast('Sign in to start tracking your meals');
+      toast(t("Sign in to start tracking your meals"));
       return;
     }
     if (!item.food_item_id) return;
@@ -251,21 +253,20 @@ export default function TrackerPage() {
       {celebrate && <Confetti />}
 
       {!user && (
-        <div className="rounded-lg px-4 py-2.5 text-sm font-semibold bg-umd-gold/20 dark:bg-umd-gold/10 border border-umd-gold/50 text-umd-black">
-          Sign in to log meals and save your daily goals.
-        </div>
+        <div className="rounded-lg px-4 py-2.5 text-sm font-semibold bg-umd-gold/20 dark:bg-umd-gold/10 border border-umd-gold/50 text-umd-black">{t("Sign in to log meals and save your daily goals.")}</div>
       )}
 
-      <div className="flex items-center justify-between">
-        <h1 className="text-4xl umd-hero-title text-umd-black">Macro Tracker</h1>
-        <div className="flex items-center gap-2">
-          <button onClick={goBack} className="p-2 hover:bg-umd-gray-light rounded-lg transition-colors">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-4xl umd-hero-title text-umd-black">{t("Macro Tracker")}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={goBack} aria-label={t('Previous day')} className="p-2 hover:bg-umd-gray-light rounded-lg transition-colors">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
           </button>
           <input
             type="date"
+            aria-label={t('Date')}
             value={date}
             max={today}
             onChange={(e) => {
@@ -276,6 +277,7 @@ export default function TrackerPage() {
           />
           <button
             onClick={goForward}
+            aria-label={t('Next day')}
             disabled={isToday}
             className={`p-2 rounded-lg transition-colors ${isToday ? 'opacity-30 cursor-not-allowed' : 'hover:bg-umd-gray-light'}`}
           >
@@ -284,15 +286,13 @@ export default function TrackerPage() {
             </svg>
           </button>
           {!isToday && (
-            <button onClick={() => setDate(today)} className="text-xs text-umd-red font-semibold hover:underline ml-1 whitespace-nowrap">
-              Return to current day
-            </button>
+            <button onClick={() => setDate(today)} className="text-xs text-umd-red font-semibold hover:underline ml-1 whitespace-nowrap">{t("Return to current day")}</button>
           )}
 
           <button
             onClick={() => setShowGoalEditor((o) => !o)}
             className={`ml-1 p-2 rounded-lg border transition-colors ${showGoalEditor ? 'bg-umd-red text-white border-umd-red' : 'border-umd-gray text-umd-gray-dark hover:border-umd-red hover:text-umd-red'}`}
-            title="Set goals"
+            title={t("Set goals")}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <circle cx="12" cy="12" r="10" />
@@ -305,13 +305,11 @@ export default function TrackerPage() {
 
       {!hasGoals && !showGoalEditor && (
         <div className="umd-card rounded-xl px-4 py-3 flex items-center justify-between">
-          <div className="text-sm text-umd-body">Want to set daily nutrition goals?</div>
+          <div className="text-sm text-umd-body">{t("Want to set daily nutrition goals?")}</div>
           <button
             onClick={() => setShowGoalEditor(true)}
             className="bg-umd-red hover:bg-umd-red-dark text-white font-semibold px-3 py-1.5 rounded-lg text-xs transition-colors"
-          >
-            Set goals
-          </button>
+          >{t("Set goals")}</button>
         </div>
       )}
 
@@ -335,11 +333,11 @@ export default function TrackerPage() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div>
-              <div className="text-sm font-bold text-green-800 dark:text-green-300">You hit your goals today! Nice job.</div>
-              <div className="text-xs text-green-700 dark:text-green-400">Keep up the grind.</div>
+              <div className="text-sm font-bold text-green-800 dark:text-green-300">{t("You hit your goals today! Nice job.")}</div>
+              <div className="text-xs text-green-700 dark:text-green-400">{t("Keep up the grind.")}</div>
             </div>
           </div>
-          <button onClick={() => setDismissed(true)} className="text-green-600 dark:text-green-400 hover:text-green-800 dark:text-green-300 p-1">
+          <button onClick={() => setDismissed(true)} aria-label={t('Dismiss')} className="text-green-600 dark:text-green-400 hover:text-green-800 dark:text-green-300 p-1">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -359,8 +357,7 @@ export default function TrackerPage() {
           {logs.length === 0 && (
             <div className="text-center py-4">
               <p className="text-sm text-umd-body">
-                Nothing logged {isToday ? 'today' : 'this day'} yet. Search a food under any meal below to
-                start tracking.
+                {t(isToday ? 'Nothing logged today yet. Search a food under any meal below to start tracking.' : 'Nothing logged this day yet. Search a food under any meal below to start tracking.')}
               </p>
             </div>
           )}
@@ -379,6 +376,7 @@ export default function TrackerPage() {
       {showTop && (
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label={t('Back to top')}
           className="fixed bottom-6 right-6 w-9 h-9 rounded-full bg-white/80 backdrop-blur border border-gray-200 dark:border-white/10 shadow-sm flex items-center justify-center text-umd-gray-dark hover:text-umd-black hover:shadow-md transition-all z-40"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -398,6 +396,7 @@ const GOAL_TYPES = [
 ];
 
 function GoalEditor({ goals, onSave, onClear, onClose }) {
+  const { t } = useLanguage();
   const [values, setValues] = useState({
     calories: goals.calories || '',
     protein: goals.protein || '',
@@ -426,8 +425,8 @@ function GoalEditor({ goals, onSave, onClear, onClose }) {
   return (
     <div className="umd-card rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-bold text-umd-black">Daily goals</span>
-        <button onClick={onClose} className="text-umd-gray-dark hover:text-umd-black">
+        <span className="text-sm font-bold text-umd-black">{t("Daily goals")}</span>
+        <button onClick={onClose} aria-label={t('Close')} className="text-umd-gray-dark hover:text-umd-black">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -439,6 +438,8 @@ function GoalEditor({ goals, onSave, onClear, onClose }) {
           <div key={key} className="flex items-center gap-3">
             <button
               onClick={() => toggle(key)}
+              aria-pressed={enabled[key]}
+              aria-label={t('Enable {goal} goal', { goal: t(label) })}
               className="w-5 h-5 rounded border-2 flex items-center justify-center flex-shrink-0 transition-colors"
               style={{
                 borderColor: enabled[key] ? color : '#d1d5db',
@@ -451,16 +452,17 @@ function GoalEditor({ goals, onSave, onClear, onClose }) {
                 </svg>
               )}
             </button>
-            <span className="text-xs font-semibold text-umd-body w-14">{label}</span>
+            <span className="text-xs font-semibold text-umd-body w-24 shrink-0">{t(label)}</span>
             <input
               type="number"
               disabled={!enabled[key]}
+              aria-label={t(label)}
               value={enabled[key] ? values[key] : ''}
               onChange={(e) => setValues((prev) => ({ ...prev, [key]: e.target.value }))}
               placeholder={placeholder}
-              className="bg-white dark:bg-[#1c1c1c] text-umd-black flex-1 border border-umd-gray rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red disabled:opacity-30 disabled:bg-gray-50"
+              className="bg-white dark:bg-[#1c1c1c] text-umd-black min-w-0 flex-1 border border-umd-gray rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red disabled:opacity-30 disabled:bg-gray-50"
             />
-            <span className="text-[10px] text-umd-gray-dark w-6">{unit}</span>
+            <span className="text-[10px] text-umd-gray-dark w-6">{t(unit)}</span>
           </div>
         ))}
       </div>
@@ -469,12 +471,8 @@ function GoalEditor({ goals, onSave, onClear, onClose }) {
         <button
           onClick={handleSave}
           className="bg-umd-red hover:bg-umd-red-dark text-white font-semibold px-4 py-1.5 rounded-lg text-sm transition-colors"
-        >
-          Save
-        </button>
-        <button onClick={onClear} className="text-umd-gray-dark hover:text-umd-red text-sm font-semibold px-3 py-1.5">
-          Clear all
-        </button>
+        >{t("Save")}</button>
+        <button onClick={onClear} className="text-umd-gray-dark hover:text-umd-red text-sm font-semibold px-3 py-1.5">{t("Clear all")}</button>
       </div>
     </div>
   );

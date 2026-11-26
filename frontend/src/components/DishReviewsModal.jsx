@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import AuthLink from './AuthLink';
 import { useState, useEffect, useCallback } from 'react';
 import { apiGet, apiPost } from '../api';
@@ -14,15 +15,16 @@ const SORTS = [
   { value: 'lowest', label: 'Lowest rated' },
 ];
 
-function formatDate(iso) {
+function formatDate(iso, locale) {
   try {
-    return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(iso).toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
   } catch {
     return '';
   }
 }
 
 export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl, hall, onClose, onChanged }) {
+  const { t, locale } = useLanguage();
   const { user } = useAuth();
   const toast = useToast();
   const [meta, setMeta] = useState({ average: null, count: 0 });
@@ -106,7 +108,7 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
   async function handleSubmit(e) {
     e.preventDefault();
     if (rating < 1) {
-      toast('Pick a star rating first.');
+      toast(t('Pick a star rating first.'));
       return;
     }
     setSaving(true);
@@ -118,14 +120,14 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
         comment: comment.trim() || null,
         name: name.trim() || null,
       });
-      toast('Review posted!', 'info');
+      toast(t('Review posted!'), 'info');
       setRating(0);
       setComment('');
       setSort('newest');
       await loadFirst('newest');
       onChanged?.();
     } catch (err) {
-      toast(err.message || "Couldn't post your review.");
+      toast(t(err.message || "Couldn't post your review."));
     } finally {
       setSaving(false);
     }
@@ -144,11 +146,11 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
                   <>
                     <StarRating value={meta.average} size="sm" />
                     <span className="text-xs text-umd-body">
-                      {meta.average} · {meta.count} review{meta.count !== 1 ? 's' : ''}
+                      {meta.average} · {t(meta.count === 1 ? '{count} review' : '{count} reviews', { count: meta.count })}
                     </span>
                   </>
                 ) : (
-                  <span className="text-xs text-umd-body">No reviews yet</span>
+                  <span className="text-xs text-umd-body">{t("No reviews yet")}</span>
                 )}
               </div>
             )}
@@ -160,11 +162,11 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 7h6M9 11h6M9 15h4M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
                 </svg>
-                Nutrition facts &amp; macros
+                {t("Nutrition facts & macros")}
               </ExternalLink>
             )}
           </div>
-          <button onClick={onClose} className="text-umd-gray-dark hover:text-umd-red p-1 rounded-lg hover:bg-umd-gray-light transition-colors shrink-0" aria-label="Close">
+          <button onClick={onClose} className="text-umd-gray-dark hover:text-umd-red p-1 rounded-lg hover:bg-umd-gray-light transition-colors shrink-0" aria-label={t("Close")}>
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -174,21 +176,21 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
         <div className="overflow-y-auto px-5 py-4 space-y-5">
           {!user ? (
             <div className="umd-card rounded-xl p-4 space-y-2 text-center">
-              <div className="text-sm font-semibold text-umd-black">Want to leave a review?</div>
+              <div className="text-sm font-semibold text-umd-black">{t("Want to leave a review?")}</div>
               <p className="text-xs text-umd-body">
-                Sign in to post. You can still choose to show up as "Anonymous".
+                {t("Sign in to post. You can still choose to show up as \"Anonymous\".")}
               </p>
               <AuthLink
                 to="/login"
                 onClick={onClose}
                 className="inline-block bg-umd-red hover:bg-umd-red-dark text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors"
               >
-                Sign in
+                {t("Sign in")}
               </AuthLink>
             </div>
           ) : (
           <form onSubmit={handleSubmit} className="umd-card rounded-xl p-4 space-y-3">
-            <div className="text-sm font-semibold text-umd-black">Write a review</div>
+            <div className="text-sm font-semibold text-umd-black">{t("Write a review")}</div>
             <StarRating value={rating} onChange={setRating} size="lg" />
             <div>
               <input
@@ -196,11 +198,11 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 maxLength={40}
-                placeholder="Your name (optional)"
+                placeholder={t("Your name (optional)")}
                 className="bg-white dark:bg-[#1c1c1c] text-umd-black w-full border border-umd-gray rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red focus:border-transparent"
               />
               <div className="text-[11px] text-umd-gray-dark mt-0.5">
-                Leave blank to post as "Anonymous".
+                {t("Leave blank to post as \"Anonymous\".")}
               </div>
             </div>
             <div>
@@ -209,7 +211,7 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
                 onChange={(e) => setComment(e.target.value)}
                 rows={3}
                 maxLength={1000}
-                placeholder="How was it? (optional)"
+                placeholder={t("How was it? (optional)")}
                 className="bg-white dark:bg-[#1c1c1c] text-umd-black w-full border border-umd-gray rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red focus:border-transparent resize-none"
               />
               <div className="text-[11px] text-umd-gray-dark text-right mt-0.5">{comment.length}/1000</div>
@@ -219,7 +221,7 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
               disabled={saving}
               className="bg-umd-red hover:bg-umd-red-dark text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors disabled:opacity-50"
             >
-              {saving ? 'Posting...' : 'Post review'}
+              {t(saving ? 'Posting...' : 'Post review')}
             </button>
           </form>
           )}
@@ -234,29 +236,29 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
               {meta.count > 0 && (
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-umd-black">
-                    {meta.count} review{meta.count !== 1 ? 's' : ''}
+                    {t(meta.count === 1 ? '{count} review' : '{count} reviews', { count: meta.count })}
                   </span>
                   <select
                     value={sort}
                     onChange={handleSortChange}
                     className="bg-white dark:bg-[#1c1c1c] text-umd-body text-xs border border-umd-gray rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-umd-red"
-                    aria-label="Sort reviews"
+                    aria-label={t("Sort reviews")}
                   >
                     {SORTS.map((s) => (
-                      <option key={s.value} value={s.value}>{s.label}</option>
+                      <option key={s.value} value={s.value}>{t(s.label)}</option>
                     ))}
                   </select>
                 </div>
               )}
 
               {reviews.length === 0 ? (
-                <p className="text-sm text-umd-body text-center py-4">Be the first to review this dish!</p>
+                <p className="text-sm text-umd-body text-center py-4">{t("Be the first to review this dish!")}</p>
               ) : (
                 reviews.map((r) => (
                   <div key={r.id} className="border-b border-umd-gray-light last:border-b-0 pb-3 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-umd-black truncate">{r.author}</span>
-                      <span className="text-[11px] text-umd-gray-dark shrink-0">{formatDate(r.created_at)}</span>
+                      <span className="text-sm font-semibold text-umd-black truncate">{r.author === 'Anonymous' ? t('Anonymous') : r.author}</span>
+                      <span className="text-[11px] text-umd-gray-dark shrink-0">{formatDate(r.created_at, locale)}</span>
                     </div>
                     <StarRating value={r.rating} size="sm" className="mt-0.5" />
                     {r.comment && <p className="text-sm text-umd-body mt-1 whitespace-pre-wrap">{r.comment}</p>}
@@ -270,7 +272,7 @@ export default function DishReviewsModal({ open, foodItemId, foodName, labelUrl,
                   disabled={loadingMore}
                   className="w-full text-sm font-semibold text-umd-red hover:bg-umd-gray-light rounded-lg py-2 transition-colors disabled:opacity-50"
                 >
-                  {loadingMore ? 'Loading...' : 'Show more reviews'}
+                  {t(loadingMore ? 'Loading...' : 'Show more reviews')}
                 </button>
               )}
             </div>

@@ -118,3 +118,51 @@ def test_account_can_send_unlimited_recipe_requests(
         "SELECT COUNT(*) AS n FROM recipe_messages WHERE session_id = ?",
         (session_id,),
     ).fetchone()['n'] == 8
+
+
+def test_recipe_languages_and_follow_up_switching(client, auth_headers, db, monkeypatch):
+    from src.api import recipe
+
+    calls = []
+
+    class FakeLLM:
+        def invoke(self, messages):
+            calls.append(messages)
+            return type('Response', (), {'content': 'A localized recipe.'})()
+
+    monkeypatch.setattr(recipe, '_get_llm', lambda: FakeLLM())
+    monkeypatch.setattr(recipe, '_fetch_available_items', lambda *args: ('- **Scrambled Eggs** | 100 cal', '2026-11-26'))
+    for code, expected, prefix in [('en', 'English', 'Recipe:'), ('es', 'Spanish', 'Receta:'), ('zh-CN', 'Simplified Chinese', '食谱:')]:
+        payload = {'hall': 'South Campus', 'meal': 'Lunch', 'dt': '2026-11-26', 'goals': ['High Protein']}
+        # Omitting the language remains compatible with existing clients.
+        if code != 'en':
+            payload['language'] = code
+        response = client.post('/api/recipe', headers=auth_headers, json=payload)
+        assert response.status_code == 200, response.text
+        session_id = response.json()['session_id']
+        assert expected in calls[-1][0]['content']
+        assert calls[-1][0]['role'] == 'system'
+        assert 'Keep the exact original English menu item names' in calls[-1][0]['content']
+        assert '**Scrambled Eggs** | 100 cal' in calls[-1][0]['content']
+        title = db.execute('SELECT title FROM recipe_sessions WHERE id = ?', (session_id,)).fetchone()['title']
+        assert title.startswith(prefix)
+        next_code = 'es' if code != 'es' else 'zh-CN'
+        next_language = 'Spanish' if next_code == 'es' else 'Simplified Chinese'
+        follow_up = client.post('/api/recipe', headers=auth_headers, json={
+            'session_id': session_id, 'message': 'Another idea', 'language': next_code,
+        })
+        assert follow_up.status_code == 200
+        assert next_language in calls[-1][0]['content']
+        # Only the original menu context is stored, not one language prompt per turn.
+        count = db.execute("SELECT COUNT(*) AS n FROM recipe_messages WHERE session_id = ? AND role = 'system'", (session_id,)).fetchone()['n']
+        assert count == 1
+
+
+def test_recipe_rejects_unsupported_language_before_creating_session(client, auth_headers, db, monkeypatch):
+    def unexpected_model_call():
+        raise AssertionError('Invalid languages must not reach the provider')
+
+    monkeypatch.setattr('src.api.recipe._get_llm', unexpected_model_call)
+    response = client.post('/api/recipe', headers=auth_headers, json={'language': 'fr'})
+    assert response.status_code == 422
+    assert db.execute('SELECT COUNT(*) AS n FROM recipe_sessions').fetchone()['n'] == 0

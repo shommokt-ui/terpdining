@@ -1,3 +1,5 @@
+import { useLanguage } from '../context/LanguageContext';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import { authReturnTo } from '../lib/authNavigation';
 import AuthBackLink from '../components/AuthBackLink';
 import AuthLink from '../components/AuthLink';
@@ -49,6 +51,7 @@ function Spinner() {
 }
 
 export default function LoginPage() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -83,7 +86,8 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex relative">
-      <div className="absolute right-4 z-10 top-[calc(env(safe-area-inset-top)+1rem)]">
+      <div className="absolute right-4 z-10 top-[calc(env(safe-area-inset-top)+1rem)] flex items-center gap-3">
+        <LanguageSwitcher compact />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
       </div>
 
@@ -103,11 +107,10 @@ export default function LoginPage() {
             TerpDining
           </div>
           <h2 className="text-4xl umd-hero-title leading-tight mb-4 text-white">
-            Know what's <span className="text-umd-gold">good</span> before you go.
+            {t("Know what's good before you go.")}
           </h2>
           <p className="text-white/85 text-sm leading-relaxed">
-            Live dining hall menus, macro tracking, and personalized recipes built for Terps, all in
-            one place.
+            {t("Live dining hall menus, macro tracking, and personalized recipes built for Terps, all in one place.")}
           </p>
         </div>
       </div>
@@ -121,10 +124,10 @@ export default function LoginPage() {
             TerpDining
           </div>
 
-          <div className="flex items-baseline justify-between mb-6">
-            <h1 className="text-3xl umd-hero-title">Sign in</h1>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-6">
+            <h1 className="text-3xl umd-hero-title">{t("Sign in")}</h1>
             <AuthLink to="/register" className="text-xs text-umd-body">
-              New user? <span className="font-semibold text-umd-red hover:underline">Create an account</span>
+              {t("New user?")} <span className="font-semibold text-umd-red hover:underline">{t("Create an account")}</span>
             </AuthLink>
           </div>
 
@@ -133,13 +136,13 @@ export default function LoginPage() {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="w-4 h-4 mt-0.5 shrink-0">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
               </svg>
-              <span>{error}</span>
+              <span>{t(error)}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-semibold text-umd-black mb-1">Email</label>
+              <label className="block text-sm font-semibold text-umd-black mb-1">{t("Email")}</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2">
                   <MailIcon />
@@ -155,7 +158,7 @@ export default function LoginPage() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-umd-black mb-1">Password</label>
+              <label className="block text-sm font-semibold text-umd-black mb-1">{t("Password")}</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2">
                   <LockIcon />
@@ -171,7 +174,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-umd-gray-dark hover:text-umd-red"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={t(showPassword ? 'Hide password' : 'Show password')}
                 >
                   <EyeIcon open={showPassword} />
                 </button>
@@ -183,23 +186,23 @@ export default function LoginPage() {
               className="w-full bg-umd-red hover:bg-umd-red-dark text-white font-semibold py-2.5 rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
             >
               {loading && <Spinner />}
-              {loading ? 'Signing in...' : 'Sign In'}
+              {t(loading ? 'Signing in...' : 'Sign In')}
             </button>
           </form>
 
           <div className="mt-4 text-center">
             <AuthLink to="/forgot-password" className="text-xs text-umd-body hover:text-umd-red hover:underline">
-              Forgot password?
+              {t("Forgot password?")}
             </AuthLink>
           </div>
 
           <p className="mt-6 text-center text-xs text-umd-gray-dark">
             <Link to="/privacy" className="hover:text-umd-red hover:underline">
-              Privacy Policy
+              {t("Privacy Policy")}
             </Link>
             {' '}&middot;{' '}
             <Link to="/terms" className="hover:text-umd-red hover:underline">
-              Terms of Use
+              {t("Terms of Use")}
             </Link>
           </p>
         </div>

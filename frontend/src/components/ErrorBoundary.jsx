@@ -1,3 +1,5 @@
+import { getSavedLanguage, translate } from '../i18n';
+
 import { Component } from 'react';
 
 export default class ErrorBoundary extends Component {
@@ -28,28 +30,28 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.error) return this.props.children;
 
+    const t = (source) => translate(getSavedLanguage(), source);
     return (
       <div className="min-h-screen flex flex-col items-center justify-center px-4 text-center">
         <div className="text-6xl mb-4">🐢</div>
         <h1 className="text-2xl umd-hero-title text-umd-black mb-2">
-          Something cracked the shell.
+          {t('Something cracked the shell.')}
         </h1>
         <p className="text-umd-body text-sm max-w-md mb-6">
-          TerpDining ran into an unexpected error. You can reload the page or head
-          home to keep going.
+          {t('TerpDining ran into an unexpected error. You can reload the page or head home to keep going.')}
         </p>
         <div className="flex gap-2">
           <button
             onClick={this.handleReload}
             className="px-4 py-2 rounded-lg text-sm font-semibold bg-umd-red text-white hover:bg-umd-red-dark transition-colors"
           >
-            Reload
+            {t('Reload')}
           </button>
           <button
             onClick={this.handleGoHome}
             className="px-4 py-2 rounded-lg text-sm font-semibold border border-umd-gray text-umd-black hover:border-umd-red hover:text-umd-red transition-colors"
           >
-            Go home
+            {t('Go home')}
           </button>
         </div>
         {import.meta.env.DEV && (

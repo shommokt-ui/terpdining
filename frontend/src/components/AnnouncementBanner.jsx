@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useState } from 'react';
 import announcements from '../announcements';
 
@@ -12,6 +13,7 @@ function loadDismissed() {
 }
 
 export default function AnnouncementBanner() {
+  const { t } = useLanguage();
   const [dismissed, setDismissed] = useState(loadDismissed);
 
   const visible = announcements.filter((a) => !dismissed.has(a.id));
@@ -35,11 +37,11 @@ export default function AnnouncementBanner() {
               : 'bg-umd-red/10 dark:bg-umd-red/15 border border-umd-red/30 text-umd-black'
           }`}
         >
-          <span className="flex-1">{a.message}</span>
+          <span className="flex-1">{t(a.message)}</span>
           <button
             onClick={() => dismiss(a.id)}
             className="text-umd-gray-dark hover:text-umd-black shrink-0 p-0.5"
-            aria-label="Dismiss announcement"
+            aria-label={t('Dismiss announcement')}
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

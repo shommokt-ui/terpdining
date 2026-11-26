@@ -1,10 +1,14 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { NavigationStateProvider } from './context/NavigationStateContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import Navbar from './components/Navbar';
+import LanguageSwitcher from './components/LanguageSwitcher';
+import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { apiGet } from './api';
+import { getNotifyPref, isNativeApp, scheduleUpcomingFavoriteNotifications } from './lib/favoriteNotifications';
 import BottomNav from './components/BottomNav';
 import AnnouncementBanner from './components/AnnouncementBanner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -23,18 +27,31 @@ const RecipePage = lazy(() => import('./pages/RecipePage'));
 
 function SessionNavigation({ children }) {
   const { user } = useAuth();
+  const { language } = useLanguage();
+  useEffect(() => {
+    if (!user || !isNativeApp() || getNotifyPref() !== 'on') return;
+    const controller = new AbortController();
+    apiGet('/api/favorites', { signal: controller.signal })
+      .then((rows) => {
+        if (!controller.signal.aborted) scheduleUpcomingFavoriteNotifications(new Set(rows.map((row) => row.name)));
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [language, user]);
   // Clear private page state when accounts change, including on logout.
   return <NavigationStateProvider key={user?.id ?? 'guest'}>{children}</NavigationStateProvider>;
 }
 
 function AppRoutes() {
+  const { t } = useLanguage();
   const { user, loading, authError, retryAuth, browseAsGuest } = useAuth();
   const location = useLocation();
   if (loading) return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center text-umd-body">
-      <p role={authError ? 'alert' : 'status'}>{authError || 'Checking your saved sign-in…'}</p>
-      {authError && <button onClick={retryAuth} className="min-h-11 px-4 font-semibold text-umd-red">Try again</button>}
-      {authError && <button onClick={browseAsGuest} className="min-h-11 px-4 underline">Continue browsing as a guest</button>}
+      <LanguageSwitcher compact />
+      <p role={authError ? 'alert' : 'status'}>{t(authError || 'Checking your saved sign-in…')}</p>
+      {authError && <button onClick={retryAuth} className="min-h-11 px-4 font-semibold text-umd-red">{t('Try again')}</button>}
+      {authError && <button onClick={browseAsGuest} className="min-h-11 px-4 underline">{t('Continue browsing as a guest')}</button>}
     </div>
   );
 
@@ -45,7 +62,7 @@ function AppRoutes() {
       {!hideNavbar && <Navbar />}
       {!hideNavbar && <AnnouncementBanner />}
       <div key={location.pathname} className="page-enter pb-16 md:pb-0">
-      <Suspense fallback={<p role="status" className="p-8 text-center text-umd-body">Loading recipes…</p>}>
+      <Suspense fallback={<p role="status" className="p-8 text-center text-umd-body">{t('Loading recipes…')}</p>}>
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/menu" /> : <LoginPage />} />
         <Route path="/register" element={user ? <Navigate to="/menu" /> : <RegisterPage />} />
@@ -68,6 +85,7 @@ function AppRoutes() {
 
 export default function App() {
   return (
+    <LanguageProvider>
     <ErrorBoundary>
       <ThemeProvider>
         <ToastProvider>
@@ -81,5 +99,6 @@ export default function App() {
         </ToastProvider>
       </ThemeProvider>
     </ErrorBoundary>
+    </LanguageProvider>
   );
 }

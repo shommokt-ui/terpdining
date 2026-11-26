@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import date, datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from langchain_openai import ChatOpenAI
@@ -45,6 +46,7 @@ def _get_llm():
 
 
 class RecipeRequest(BaseModel):
+    language: Literal["en", "es", "zh-CN"] = "en"
     session_id: int | None = None
     message: str | None = None
     hall: str | None = None
@@ -252,7 +254,46 @@ def recipe(body: RecipeRequest, user=Depends(get_current_user), conn=Depends(get
             f"Please suggest some creative meal combinations using what's available!"
         )
 
-        title = f"Recipe: {cuisine} ({hall}, {meal})"
+        # The initial request is saved and shown again in recipe history, so keep
+        # these app-authored messages in the selected language too.
+        display_cuisine = cuisine
+        display_meal = meal
+        title_prefix = "Recipe"
+        if body.language in {"es", "zh-CN"}:
+            spanish = body.language == "es"
+            translations = {
+                "Breakfast": ("Desayuno", "早餐"), "Lunch": ("Almuerzo", "午餐"),
+                "Dinner": ("Cena", "晚餐"), "High Protein": ("Alto en proteínas", "高蛋白"),
+                "Low Carb": ("Bajo en carbohidratos", "低碳水"), "Low Fat": ("Bajo en grasas", "低脂"),
+                "Low Calorie": ("Bajo en calorías", "低热量"), "Vegan": ("Vegano", "纯素"),
+                "Vegetarian": ("Vegetariano", "素食"), "Halal": ("Halal", "清真"),
+            }
+            index = 0 if spanish else 1
+            display_meal = translations.get(meal, (meal, meal))[index]
+            display_cuisine = body.cuisine if body.cuisine and body.cuisine != "anything" else ("cualquiera" if spanish else "不限")
+            display_goals = ", ".join(translations.get(goal, (goal, goal))[index] for goal in (body.goals or []))
+            if spanish:
+                title_prefix = "Receta"
+                user_prompt = (
+                    f"Como en **{hall}**: **{display_meal}**, el {actual_date}.\n"
+                    f"Tipo de cocina: **{display_cuisine}**\n"
+                    f"Objetivos alimentarios: **{display_goals or 'ninguno'}**\n\n"
+                    "Sugiere combinaciones creativas con los alimentos disponibles."
+                )
+                if actual_date != dt:
+                    user_prompt += f"\n(No hay menú para {dt}; se muestra el de {actual_date}.)"
+            else:
+                title_prefix = "食谱"
+                user_prompt = (
+                    f"我在 **{hall}** 吃**{display_meal}**，日期为 {actual_date}。\n"
+                    f"想吃的菜系：**{display_cuisine}**\n"
+                    f"饮食目标：**{display_goals or '无'}**\n\n"
+                    "请用餐厅现有的食物推荐一些创意搭配。"
+                )
+                if actual_date != dt:
+                    user_prompt += f"\n（没有 {dt} 的菜单；使用 {actual_date} 的菜单。）"
+
+        title = f"{title_prefix}: {display_cuisine} ({hall}, {display_meal})"
         if len(title) > 60:
             title = title[:57] + "..."
         row = conn.execute(
@@ -278,6 +319,18 @@ def recipe(body: RecipeRequest, user=Depends(get_current_user), conn=Depends(get
         (session_id,),
     ).fetchall()
     messages = [{"role": m["role"], "content": m["content"]} for m in prev_msgs]
+    # Apply the current preference on every request, including existing sessions.
+    # Keep this transient so switching languages never rewrites saved conversation history.
+    response_language = {"en": "English", "es": "Spanish", "zh-CN": "Simplified Chinese"}[body.language]
+    language_instruction = (
+        f"For this response, write all recipe titles, instructions, and nutrition explanations in {response_language}. "
+        "Keep the exact original English menu item names, station names, and dining hall names so students can find them. "
+        "Keep all menu availability restrictions and nutrition values from the original system instructions."
+    )
+    if messages and messages[0]["role"] == "system":
+        messages[0]["content"] += "\n\n" + language_instruction
+    else:
+        messages.insert(0, {"role": "system", "content": language_instruction})
 
     try:
         ai_response = llm.invoke(messages)

@@ -1,3 +1,5 @@
+import { useLanguage } from '../context/LanguageContext';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import AuthLink from '../components/AuthLink';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -9,6 +11,7 @@ import { getPreferredHall, setPreferredHall } from '../preferences';
 const HALLS = ['South Campus', 'Yahentamitsi Dining Hall', '251 North'];
 
 export default function SettingsPage() {
+  const { t } = useLanguage();
   const { user, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -73,7 +76,7 @@ export default function SettingsPage() {
       setDeletePassword('');
       logout();
       navigate('/login');
-      toast("We're sad to see you go, Terp!", 'info');
+      toast(t("We're sad to see you go, Terp!"), 'info');
     } catch (err) {
       setDeleteError(err.message);
     } finally {
@@ -83,7 +86,7 @@ export default function SettingsPage() {
 
   return (
     <div className="umd-container max-w-2xl px-4 py-8 space-y-6">
-      <h1 className="text-3xl umd-hero-title text-umd-black">Profile & Settings</h1>
+      <h1 className="text-3xl umd-hero-title text-umd-black">{t("Profile & Settings")}</h1>
 
       {user ? (
         <div className="umd-card rounded-2xl p-6 flex items-center gap-4">
@@ -98,21 +101,26 @@ export default function SettingsPage() {
       ) : (
         <div className="umd-card rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h2 className="text-lg font-bold text-umd-black">You're browsing as a guest</h2>
-            <p className="text-xs text-umd-body">Sign in to save favorites, track macros, and use recipes.</p>
+            <h2 className="text-lg font-bold text-umd-black">{t("You're browsing as a guest")}</h2>
+            <p className="text-xs text-umd-body">{t("Sign in to save favorites, track macros, and use recipes.")}</p>
           </div>
           <div className="flex items-center gap-2">
-            <AuthLink to="/login" className="border border-umd-gray text-umd-black hover:border-umd-red hover:text-umd-red font-semibold px-4 py-2 rounded-lg text-sm transition-colors">Log In</AuthLink>
-            <AuthLink to="/register" className="bg-umd-red hover:bg-umd-red-dark text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors">Sign Up</AuthLink>
+            <AuthLink to="/login" className="border border-umd-gray text-umd-black hover:border-umd-red hover:text-umd-red font-semibold px-4 py-2 rounded-lg text-sm transition-colors">{t("Log In")}</AuthLink>
+            <AuthLink to="/register" className="bg-umd-red hover:bg-umd-red-dark text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors">{t("Sign Up")}</AuthLink>
           </div>
         </div>
       )}
 
+      <div className="umd-card rounded-2xl p-6 space-y-3">
+        <LanguageSwitcher />
+        <p className="text-xs text-umd-body">{t("Your language is saved on this device.")}</p>
+      </div>
+
       {/* preferred dining hall */}
       <div className="umd-card rounded-2xl p-6 space-y-3">
         <div>
-          <h2 className="text-lg font-bold text-umd-black">Preferred dining hall</h2>
-          <p className="text-xs text-umd-body">Opens automatically when you view the menu.</p>
+          <h2 className="text-lg font-bold text-umd-black">{t("Preferred dining hall")}</h2>
+          <p className="text-xs text-umd-body">{t("Opens automatically when you view the menu.")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -123,7 +131,7 @@ export default function SettingsPage() {
                 : 'border-umd-gray text-umd-body hover:border-umd-red hover:text-umd-red'
             }`}
           >
-            No preference
+            {t("No preference")}
           </button>
           {HALLS.map((hall) => (
             <button
@@ -144,25 +152,25 @@ export default function SettingsPage() {
       {user && (
         <div className="umd-card rounded-2xl p-6 space-y-4">
           <div>
-            <h2 className="text-lg font-bold text-umd-black">Change password</h2>
+            <h2 className="text-lg font-bold text-umd-black">{t("Change password")}</h2>
             <p className="text-xs text-umd-body">
-              You'll stay signed in on this device after updating.
+              {t("You'll stay signed in on this device after updating.")}
             </p>
           </div>
 
           {error && (
-            <div className="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm rounded-lg px-4 py-3">{error}</div>
+            <div className="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm rounded-lg px-4 py-3">{t(error)}</div>
           )}
           {success && (
             <div className="bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800/50 text-green-800 dark:text-green-300 text-sm rounded-lg px-4 py-3">
-              {success}
+              {t(success)}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-semibold text-umd-black mb-1">
-                Current password
+                {t("Current password")}
               </label>
               <input
                 type="password"
@@ -173,7 +181,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-umd-black mb-1">New password</label>
+              <label className="block text-sm font-semibold text-umd-black mb-1">{t("New password")}</label>
               <input
                 type="password"
                 required
@@ -185,7 +193,7 @@ export default function SettingsPage() {
             </div>
             <div>
               <label className="block text-sm font-semibold text-umd-black mb-1">
-                Confirm new password
+                {t("Confirm new password")}
               </label>
               <input
                 type="password"
@@ -201,17 +209,17 @@ export default function SettingsPage() {
               disabled={loading}
               className="bg-umd-red hover:bg-umd-red-dark text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors disabled:opacity-50"
             >
-              {loading ? 'Saving...' : 'Update password'}
+              {t(loading ? 'Saving...' : 'Update password')}
             </button>
           </form>
         </div>
       )}
 
       {user && (
-        <div className="umd-card rounded-2xl p-6 flex items-center justify-between">
+        <div className="umd-card rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h2 className="text-lg font-bold text-umd-black">Sign out</h2>
-            <p className="text-xs text-umd-body">End this session on this device.</p>
+            <h2 className="text-lg font-bold text-umd-black">{t("Sign out")}</h2>
+            <p className="text-xs text-umd-body">{t("End this session on this device.")}</p>
           </div>
           <button
             onClick={() => {
@@ -220,36 +228,36 @@ export default function SettingsPage() {
             }}
             className="border border-umd-gray text-umd-black hover:border-umd-red hover:text-umd-red font-semibold px-4 py-2 rounded-lg text-sm transition-colors"
           >
-            Log out
+            {t("Log out")}
           </button>
         </div>
       )}
 
       {/* about & legal */}
       <div className="umd-card rounded-2xl p-6 space-y-3">
-        <h2 className="text-lg font-bold text-umd-black">About</h2>
+        <h2 className="text-lg font-bold text-umd-black">{t("About")}</h2>
         <div className="divide-y divide-umd-gray-light text-sm">
           <Link to="/privacy" className="flex items-center justify-between py-2.5 text-umd-body hover:text-umd-red">
-            Privacy Policy
+            {t("Privacy Policy")}
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
           </Link>
           <Link to="/terms" className="flex items-center justify-between py-2.5 text-umd-body hover:text-umd-red">
-            Terms of Use
+            {t("Terms of Use")}
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
           </Link>
           <a href="mailto:terpdining@gmail.com?subject=TerpDining%20help" className="flex items-center justify-between py-2.5 text-umd-body hover:text-umd-red">
-            Help
+            {t("Help")}
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
           </a>
         </div>
         <p className="text-[11px] text-umd-gray-dark pt-1">
-          TerpDining is an independent student project, not affiliated with the University of Maryland.
+          {t("TerpDining is an independent student project, not affiliated with the University of Maryland.")}
         </p>
       </div>
 
@@ -257,10 +265,9 @@ export default function SettingsPage() {
       {user && (
         <div className="umd-card rounded-2xl p-6 space-y-3 border-red-200 dark:border-red-900/50">
           <div>
-            <h2 className="text-lg font-bold text-red-600 dark:text-red-400">Delete account</h2>
+            <h2 className="text-lg font-bold text-red-600 dark:text-red-400">{t("Delete account")}</h2>
             <p className="text-xs text-umd-body">
-              Permanently deletes your account, favorites, tracker logs, and recipe sessions. This
-              cannot be undone.
+              {t("Permanently deletes your account, favorites, tracker logs, and recipe sessions. This cannot be undone.")}
             </p>
           </div>
 
@@ -269,18 +276,18 @@ export default function SettingsPage() {
               onClick={() => setShowDeleteConfirm(true)}
               className="border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold px-4 py-2 rounded-lg text-sm transition-colors"
             >
-              Delete my account
+              {t("Delete my account")}
             </button>
           ) : (
             <form onSubmit={handleDeleteAccount} className="space-y-3">
               {deleteError && (
                 <div className="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm rounded-lg px-4 py-3">
-                  {deleteError}
+                  {t(deleteError)}
                 </div>
               )}
               <div>
                 <label className="block text-sm font-semibold text-umd-black mb-1">
-                  Enter your password to confirm
+                  {t("Enter your password to confirm")}
                 </label>
                 <input
                   type="password"
@@ -296,14 +303,14 @@ export default function SettingsPage() {
                   disabled={deleteLoading}
                   className="bg-red-600 hover:bg-red-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition-colors disabled:opacity-50"
                 >
-                  {deleteLoading ? 'Deleting...' : 'Permanently delete'}
+                  {t(deleteLoading ? 'Deleting...' : 'Permanently delete')}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setShowDeleteConfirm(false); setDeletePassword(''); setDeleteError(''); }}
                   className="border border-umd-gray text-umd-black hover:border-umd-gray-dark font-semibold px-4 py-2 rounded-lg text-sm transition-colors"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
               </div>
             </form>

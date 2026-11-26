@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { apiGet } from '../api';
 import ExternalLink from './ExternalLink';
@@ -73,6 +74,7 @@ const SERVING_CHIPS = [0.5, 1, 1.5, 2, 3];
 const OZ_CHIPS = [2, 3, 4, 6, 8, 12];
 
 export default function FoodSearch({ mealType, onLog }) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -171,6 +173,13 @@ export default function FoodSearch({ mealType, onLog }) {
       : `${trimNum(amtNum)} servings`;
   }
 
+  // Keep saved portion labels in their original units; only localize the preview.
+  const displayPortion = mode === 'oz'
+    ? portionLabel
+    : serving.kind === 'count' && serving.qty === 1
+      ? t(`{count} ${serving.unit}${amtNum === 1 ? '' : 's'}`, { count: trimNum(amtNum) })
+      : serving.raw ? portionLabel : amtNum === 1 ? t('1 serving') : t('{count} servings', { count: trimNum(amtNum) });
+
   const chips = mode === 'oz' ? OZ_CHIPS : SERVING_CHIPS;
   const multiHall = selected && selected.variants.length > 1 && selected.halls.length > 0;
 
@@ -200,7 +209,7 @@ export default function FoodSearch({ mealType, onLog }) {
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
           onFocus={() => results.length > 0 && setShowResults(true)}
-          placeholder="Search dining hall food..."
+          placeholder={t("Search dining hall food...")}
           className="bg-white dark:bg-[#1c1c1c] text-umd-black w-full border border-umd-gray rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red focus:border-transparent"
         />
         {searching && (
@@ -221,13 +230,11 @@ export default function FoodSearch({ mealType, onLog }) {
                   <div className="font-medium text-umd-black">
                     {group.name}
                     {group.variants.length > 1 && (
-                      <span className="ml-2 text-[10px] font-semibold text-umd-red align-middle">
-                        varies by hall
-                      </span>
+                      <span className="ml-2 text-[10px] font-semibold text-umd-red align-middle">{t("varies by hall")}</span>
                     )}
                   </div>
                   <div className="text-xs text-umd-body mt-0.5">
-                    {v.calories || 0} cal · {v.protein_g || 0}g P · {v.total_fat_g || 0}g F · {v.total_carbs_g || 0}g C
+                    {t('{calories} cal · {protein}g protein · {fat}g fat · {carbs}g carbs', { calories: v.calories || 0, protein: v.protein_g || 0, fat: v.total_fat_g || 0, carbs: v.total_carbs_g || 0 })}
                   </div>
                 </button>
               );
@@ -236,12 +243,14 @@ export default function FoodSearch({ mealType, onLog }) {
         )}
       </div>
 
+      <p className="mt-1 text-xs text-umd-body">{t('Search by the English name shown on the dining hall menu.')}</p>
+
       {selected && variant && (
         <div className="mt-3 space-y-3">
           {/* dining hall — only when same-named items differ across halls */}
           {multiHall && (
             <div>
-              <div className="text-xs font-semibold text-umd-black mb-2">Dining hall</div>
+              <div className="text-xs font-semibold text-umd-black mb-2">{t("Dining hall")}</div>
               <div className="flex flex-wrap gap-1.5">
                 {selected.halls.map((h) => (
                   <button
@@ -258,27 +267,23 @@ export default function FoodSearch({ mealType, onLog }) {
                 ))}
               </div>
               {selected.varies && (
-                <div className="text-[11px] text-umd-body/70 mt-1.5">
-                  Serving size and macros differ by hall.
-                </div>
+                <div className="text-[11px] text-umd-body/70 mt-1.5">{t("Serving size and macros differ by hall.")}</div>
               )}
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-umd-body">
-              Label serving:{' '}
+              {t('Label serving:')}{' '}
               <span className="font-semibold text-umd-black">
-                {serving.raw || 'not published'}
+                {serving.raw || t('not published')}
               </span>
             </div>
             {variant.label_url && (
               <ExternalLink
                 href={variant.label_url}
                 className="inline-flex items-center gap-1 text-xs text-umd-red font-semibold hover:underline whitespace-nowrap"
-              >
-                Full nutrition label
-                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              >{t("Full nutrition label")}<svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M14 5h5m0 0v5m0-5L10 14M9 5H5v14h14v-4" />
                 </svg>
               </ExternalLink>
@@ -298,7 +303,7 @@ export default function FoodSearch({ mealType, onLog }) {
                       : 'border-umd-gray bg-white dark:bg-[#1c1c1c] text-umd-body hover:border-umd-red hover:text-umd-red'
                   }`}
                 >
-                  {u === 'serving' ? `× serving (${serving.raw})` : 'Ounces'}
+                  {u === 'serving' ? t('× serving ({serving})', { serving: serving.raw }) : t('Ounces')}
                 </button>
               ))}
             </div>
@@ -307,7 +312,7 @@ export default function FoodSearch({ mealType, onLog }) {
           {/* amount */}
           <div>
             <div className="text-xs font-semibold text-umd-black mb-2">
-              {mode === 'oz' ? 'How many ounces?' : 'How much?'}
+              {t(mode === 'oz' ? 'How many ounces?' : 'How much?')}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {chips.map((n) => (
@@ -330,16 +335,16 @@ export default function FoodSearch({ mealType, onLog }) {
                 step="0.25"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                aria-label={mode === 'oz' ? 'Ounces' : 'Number of servings'}
+                aria-label={t(mode === 'oz' ? 'Ounces' : 'Number of servings')}
                 className="h-9 w-20 bg-white dark:bg-[#1c1c1c] text-umd-black border border-umd-gray rounded-lg px-2 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red"
               />
               <span className="text-xs text-umd-body">
-                {mode === 'oz' ? 'oz' : serving.kind === 'count' && serving.qty === 1 ? serving.unit : '× serving'}
+                {mode === 'oz' ? 'oz' : serving.kind === 'count' && serving.qty === 1 ? t(serving.unit) : t('× serving')}
               </span>
             </div>
             {serving.raw && mode !== 'oz' && (
               <div className="text-[11px] text-umd-body/70 mt-2">
-                1 = one dining hall label serving ({serving.raw}). Enter any amount — macros scale linearly.
+                {t('1 = one dining hall label serving ({serving}). Enter any amount — macros scale linearly.', { serving: serving.raw })}
               </div>
             )}
           </div>
@@ -347,22 +352,22 @@ export default function FoodSearch({ mealType, onLog }) {
           {/* preview + log */}
           <div className="bg-umd-gray-light rounded-xl p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-umd-black">{portionLabel}</span>
+              <span className="text-sm font-semibold text-umd-black">{displayPortion}</span>
               <span className="text-sm font-bold text-umd-black">
-                {Math.round((variant.calories || 0) * effectiveServings)} cal
+                {Math.round((variant.calories || 0) * effectiveServings)} {t('cal')}
               </span>
             </div>
-            <div className="flex gap-4 text-xs text-umd-body">
-              <span>{Math.round((variant.protein_g || 0) * effectiveServings * 10) / 10}g protein</span>
-              <span>{Math.round((variant.total_fat_g || 0) * effectiveServings * 10) / 10}g fat</span>
-              <span>{Math.round((variant.total_carbs_g || 0) * effectiveServings * 10) / 10}g carbs</span>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-umd-body">
+              <span>{t('{count}g protein', { count: Math.round((variant.protein_g || 0) * effectiveServings * 10) / 10 })}</span>
+              <span>{t('{count}g fat', { count: Math.round((variant.total_fat_g || 0) * effectiveServings * 10) / 10 })}</span>
+              <span>{t('{count}g carbs', { count: Math.round((variant.total_carbs_g || 0) * effectiveServings * 10) / 10 })}</span>
             </div>
             <button
               onClick={handleLog}
               disabled={amtNum <= 0}
               className="w-full bg-umd-red hover:bg-umd-red-dark disabled:opacity-40 disabled:cursor-not-allowed text-white font-semibold py-2 rounded-lg text-sm transition-colors mt-1"
             >
-              + Log {portionLabel}
+              {t('+ Log {portion}', { portion: displayPortion })}
             </button>
           </div>
         </div>

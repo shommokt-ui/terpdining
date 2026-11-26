@@ -40,6 +40,15 @@ body {
   color: var(--color-umd-body);
 }
 
+/* Use native CJK fonts and normal letter spacing for readable Chinese text. */
+html[lang="zh-CN"] body,
+html[lang="zh-CN"] .umd-hero-title,
+html[lang="zh-CN"] .umd-overline {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  letter-spacing: normal;
+  font-style: normal;
+}
+
 h1, h2, h3, h4, h5, h6 {
   color: var(--color-umd-black);
 }

@@ -1,4 +1,7 @@
+import { useLanguage } from '../context/LanguageContext';
+
 export default function ThemeToggle({ theme, onToggle, variant = 'default' }) {
+  const { t } = useLanguage();
   const isDark = theme === 'dark';
   const trackClass =
     variant === 'onRed'
@@ -12,8 +15,8 @@ export default function ThemeToggle({ theme, onToggle, variant = 'default' }) {
       aria-checked={isDark}
       onClick={onToggle}
       className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${trackClass}`}
-      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-      title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={t(isDark ? 'Switch to light mode' : 'Switch to dark mode')}
+      title={t(isDark ? 'Switch to light mode' : 'Switch to dark mode')}
     >
       <span
         className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full flex items-center justify-center shadow transition-transform duration-200 ${

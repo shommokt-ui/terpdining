@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { MEAL_HOURS } from '../mealHours';
 import { apiGet } from '../api';
+import { getSavedLanguage, localeFor, translate } from '../i18n';
 
 const SENT_KEY = 'favorite_notifications_sent_v1';
 const PREF_KEY = 'favorite_notifications_pref';
@@ -75,20 +76,20 @@ function openTimeFor(meal, dateStr) {
   return at > new Date() ? at : null;
 }
 
-function listJoin(items) {
-  if (items.length === 1) return items[0];
-  if (items.length === 2) return `${items[0]} and ${items[1]}`;
-  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+function listJoin(items, language) {
+  return new Intl.ListFormat(localeFor(language), { style: 'long', type: 'conjunction' }).format(items);
 }
 
 // itemHalls: Map<item name, Set<hall>>
-function describeMeal(itemHalls) {
+function describeMeal(itemHalls, language) {
   const entries = [...itemHalls.entries()];
   if (entries.length === 1) {
     const [name, halls] = entries[0];
-    return `${name} is now available at ${listJoin([...halls])}.`;
+    return translate(language, '{name} is now available at {halls}.', { name, halls: listJoin([...halls], language) });
   }
-  return `Now being served: ${entries.map(([name, halls]) => `${name} (${listJoin([...halls])})`).join(', ')}.`;
+  return translate(language, 'Now being served: {items}.', {
+    items: listJoin(entries.map(([name, halls]) => `${name} (${listJoin([...halls], language)})`), language),
+  });
 }
 
 // Schedules one local notification per meal where favorited items are on the given
@@ -100,6 +101,7 @@ export async function scheduleFavoriteNotifications({ data, favorites, date }) {
   if (!data || !favorites || favorites.size === 0) return;
   if (!Capacitor.isNativePlatform()) return;
   if (getNotifyPref() !== 'on') return;
+  const language = getSavedLanguage();
 
   // meal -> Map<item name, Set<hall>>
   const byMeal = new Map();
@@ -121,7 +123,7 @@ export async function scheduleFavoriteNotifications({ data, favorites, date }) {
   const sent = loadSent();
   const pending = [...byMeal.entries()]
     .map(([meal, itemHalls]) => ({ meal, itemHalls, at: openTimeFor(meal, date) }))
-    .filter(({ meal, at }) => at !== null && !sent.has(`${date}|${meal}`));
+    .filter(({ meal, at }) => at !== null && !sent.has(`${date}|${meal}|${language}`));
   if (pending.length === 0) return;
 
   // Permission was granted when the user opted in; re-check silently in case it was
@@ -135,11 +137,15 @@ export async function scheduleFavoriteNotifications({ data, favorites, date }) {
 
   const notifications = pending.map(({ meal, itemHalls, at }) => {
     const dedupeKey = `${date}|${meal}`;
-    sent.add(dedupeKey);
+    // Retain the same OS notification ID when replacing its language.
+    for (const key of sent) {
+      if (key === dedupeKey || key.startsWith(`${dedupeKey}|`)) sent.delete(key);
+    }
+    sent.add(`${dedupeKey}|${language}`);
     return {
       id: idFor(dedupeKey),
-      title: itemHalls.size === 1 ? 'Your favorite is being served!' : 'Your favorites are being served!',
-      body: describeMeal(itemHalls),
+      title: translate(language, itemHalls.size === 1 ? 'Your favorite is being served!' : 'Your favorites are being served!'),
+      body: describeMeal(itemHalls, language),
       schedule: { at },
     };
   });

@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { Link, useLocation } from 'react-router-dom';
 
 const tabs = [
@@ -24,6 +25,7 @@ const tabs = [
 ];
 
 export default function BottomNav() {
+  const { t: translate } = useLanguage();
   const location = useLocation();
 
   return (
@@ -42,7 +44,7 @@ export default function BottomNav() {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} className="w-5 h-5">
                 <path strokeLinecap="round" strokeLinejoin="round" d={t.icon} />
               </svg>
-              {t.label}
+              {translate(t.label)}
             </Link>
           );
         })}

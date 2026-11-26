@@ -1,3 +1,4 @@
+import { useLanguage } from '../context/LanguageContext';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiGet, apiPost, apiDelete } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -70,44 +71,36 @@ function isServingNow(meal) {
   return h >= range[0] && h < range[1];
 }
 
-function formatHour(h) {
+function formatHour(h, locale) {
   const hour24 = Math.floor(h);
   const minutes = Math.round((h - hour24) * 60);
-  const period = hour24 >= 12 ? 'PM' : 'AM';
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  return minutes === 0 ? `${hour12} ${period}` : `${hour12}:${String(minutes).padStart(2, '0')} ${period}`;
+  const date = new Date(2000, 0, 1, hour24, minutes);
+  return date.toLocaleTimeString(locale, { hour: 'numeric', ...(minutes ? { minute: '2-digit' } : {}) });
 }
 
-// "7–11 AM" when both ends share a period, "9 AM – 2 PM" when they don't.
-function formatHourRange(start, end) {
-  const startPeriod = Math.floor(start) >= 12 ? 'PM' : 'AM';
-  const endPeriod = Math.floor(end) >= 12 ? 'PM' : 'AM';
-  const startLabel = formatHour(start);
-  const endLabel = formatHour(end);
-  if (startPeriod === endPeriod) {
-    return `${startLabel.replace(` ${startPeriod}`, '')}–${endLabel}`;
-  }
-  return `${startLabel} – ${endLabel}`;
+// Format meal hours using the selected language’s time convention.
+function formatHourRange(start, end, locale) {
+  return `${formatHour(start, locale)} – ${formatHour(end, locale)}`;
 }
 
-function mealTimeLabel(meal) {
+function mealTimeLabel(meal, locale) {
   const range = MEAL_HOURS[meal];
-  return range ? formatHourRange(range[0], range[1]) : '';
+  return range ? formatHourRange(range[0], range[1], locale) : '';
 }
 
 // Derives a hall's overall open/close window from whichever meals it's serving that day.
-function hallHoursLabel(mealsForHall) {
+function hallHoursLabel(mealsForHall, locale) {
   const ranges = (mealsForHall || []).map((m) => MEAL_HOURS[m]).filter(Boolean);
   if (ranges.length === 0) return null;
   const start = Math.min(...ranges.map((r) => r[0]));
   const end = Math.max(...ranges.map((r) => r[1]));
-  return formatHourRange(start, end);
+  return formatHourRange(start, end, locale);
 }
 
-function formatDisplayDate(dateStr, today) {
+function formatDisplayDate(dateStr, today, locale, t) {
   const d = new Date(`${dateStr}T12:00:00`);
-  const label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-  return dateStr === today ? `Today, ${label}` : label;
+  const label = d.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' });
+  return dateStr === today ? t('Today, {date}', { date: label }) : label;
 }
 
 function isTooFarAhead(date, today, latestMenuDate) {
@@ -120,13 +113,14 @@ function isTooFarAhead(date, today, latestMenuDate) {
 }
 
 function BadgeCircle({ tag, size = 'sm' }) {
+  const { t } = useLanguage();
   const b = ALL_BADGES[tag];
   if (!b) return null;
   const cls = size === 'lg'
     ? 'w-6 h-6 text-[10px]'
     : 'w-5 h-5 text-[9px]';
   return (
-    <span title={b.label}
+    <span title={t(b.label)}
       className={`${cls} rounded-full text-white font-bold flex items-center justify-center shrink-0`}
       style={{ backgroundColor: b.hex }}>
       {b.letter}
@@ -147,13 +141,14 @@ function ItemBadges({ tags }) {
 // Opens the item's UMD nutrition-facts page (calories, macros, ingredients) in
 // a new tab. Rendered only when the scrape captured a label URL for the item.
 function NutritionLink({ url, className = '' }) {
+  const { t } = useLanguage();
   if (!url) return null;
   return (
     <ExternalLink
       href={url}
       onClick={(e) => e.stopPropagation()}
-      title="Nutrition facts & macros"
-      aria-label="Nutrition facts and macros"
+      title={t("Nutrition facts & macros")}
+      aria-label={t("Nutrition facts and macros")}
       className={`flex-shrink-0 -m-1.5 p-1.5 text-umd-gray-dark hover:text-umd-red transition-colors ${className}`}
     >
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -164,13 +159,14 @@ function NutritionLink({ url, className = '' }) {
 }
 
 function ItemRow({ item, hall, isFav, onToggleFav, summary, onOpenReviews }) {
+  const { t } = useLanguage();
   return (
     <div className="px-4 py-1.5 flex items-center justify-between gap-2">
       <div className="flex items-center gap-2 min-w-0">
         <button
           onClick={(e) => { e.stopPropagation(); onToggleFav(item.name); }}
           className="flex-shrink-0 p-0.5 transition-colors"
-          title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+          title={t(isFav ? 'Remove from favorites' : 'Add to favorites')}
         >
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={isFav ? '#e21833' : 'none'} stroke={isFav ? '#e21833' : '#d1d5db'} strokeWidth={2}>
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
@@ -179,7 +175,7 @@ function ItemRow({ item, hall, isFav, onToggleFav, summary, onOpenReviews }) {
         <button
           onClick={() => onOpenReviews(item, hall)}
           className="min-w-0 text-left group"
-          title="See reviews"
+          title={t("See reviews")}
         >
           <span className="block text-sm text-umd-black truncate group-hover:text-umd-red group-hover:underline">{item.name}</span>
           {summary && summary.count > 0 && (
@@ -199,6 +195,7 @@ function ItemRow({ item, hall, isFav, onToggleFav, summary, onOpenReviews }) {
 }
 
 function StationGroup({ station, hall, items, favorites, onToggleFav, expandSignal, summaries, onOpenReviews }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(true);
   const sorted = useMemo(() => [...items].sort((a, b) => a.name.localeCompare(b.name)), [items]);
 
@@ -216,7 +213,7 @@ function StationGroup({ station, hall, items, favorites, onToggleFav, expandSign
         className="w-full flex items-center justify-between px-4 py-2.5 bg-umd-gray-light hover:bg-umd-gray transition-colors">
         <span className="font-semibold text-sm text-umd-black">{station}</span>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-umd-body">{items.length} items</span>
+          <span className="text-xs text-umd-body">{t(items.length === 1 ? '{count} item' : '{count} items', { count: items.length })}</span>
           <svg className={`w-3.5 h-3.5 text-umd-gray-dark transition-transform ${open ? 'rotate-180' : ''}`}
             fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -236,16 +233,17 @@ function StationGroup({ station, hall, items, favorites, onToggleFav, expandSign
 }
 
 function FilterBar({ includeTags, excludeTags, onToggleInclude, onToggleExclude, onClear }) {
+  const { t } = useLanguage();
   const hasActive = includeTags.length > 0 || excludeTags.length > 0;
 
   return (
     <div className="umd-card rounded-xl px-4 py-3 space-y-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-umd-gray-dark uppercase tracking-wide">Filters</span>
-        {hasActive && <button onClick={onClear} className="text-xs text-umd-red hover:underline">Clear all</button>}
+        <span className="text-xs font-semibold text-umd-gray-dark uppercase tracking-wide">{t("Filters")}</span>
+        {hasActive && <button onClick={onClear} className="text-xs text-umd-red hover:underline">{t("Clear all")}</button>}
       </div>
       <div className="space-y-1.5">
-        <div className="text-[11px] text-umd-body font-medium">Show only:</div>
+        <div className="text-[11px] text-umd-body font-medium">{t("Show only:")}</div>
         <div className="flex flex-wrap gap-1.5">
           {INCLUDE_TAGS.map((tag) => {
             const active = includeTags.includes(tag);
@@ -256,14 +254,14 @@ function FilterBar({ includeTags, excludeTags, onToggleInclude, onToggleExclude,
                   active ? 'bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 border-green-300 dark:border-green-700/60' : 'bg-white dark:bg-[#1c1c1c] text-umd-body border-umd-gray hover:border-umd-gray-dark'
                 }`}>
                 {badge && <span className="w-3.5 h-3.5 rounded-full text-white text-[7px] font-bold inline-flex items-center justify-center" style={{ backgroundColor: badge.hex }}>{badge.letter}</span>}
-                {badge.label}
+                {t(badge.label)}
               </button>
             );
           })}
         </div>
       </div>
       <div className="space-y-1.5">
-        <div className="text-[11px] text-umd-body font-medium">Exclude allergens:</div>
+        <div className="text-[11px] text-umd-body font-medium">{t("Exclude allergens:")}</div>
         <div className="flex flex-wrap gap-1.5">
           {EXCLUDE_TAGS.map((tag) => {
             const active = excludeTags.includes(tag);
@@ -274,7 +272,7 @@ function FilterBar({ includeTags, excludeTags, onToggleInclude, onToggleExclude,
                   active ? 'bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300 border-red-300 dark:border-red-800/60' : 'bg-white dark:bg-[#1c1c1c] text-umd-body border-umd-gray hover:border-umd-gray-dark'
                 }`}>
                 {badge && <span className="w-3.5 h-3.5 rounded-full text-white text-[7px] font-bold inline-flex items-center justify-center" style={{ backgroundColor: badge.hex }}>{badge.letter}</span>}
-                {badge.label}
+                {t(badge.label)}
               </button>
             );
           })}
@@ -285,6 +283,7 @@ function FilterBar({ includeTags, excludeTags, onToggleInclude, onToggleExclude,
 }
 
 function FavoritesAlert({ data, favorites }) {
+  const { t } = useLanguage();
   const grouped = useMemo(() => {
     if (!data || favorites.size === 0) return [];
     // name -> hall -> Set of meals
@@ -322,7 +321,7 @@ function FavoritesAlert({ data, favorites }) {
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
         </svg>
         <span className="text-sm font-semibold text-red-800 dark:text-red-300">
-          {grouped.length === 1 ? 'A favorite is on the menu today!' : `${grouped.length} favorites on the menu today!`}
+          {t(grouped.length === 1 ? 'A favorite is on the menu today!' : '{count} favorites on the menu today!', { count: grouped.length })}
         </span>
       </div>
       <div className="divide-y divide-pink-200/60 dark:divide-pink-900/30">
@@ -338,7 +337,7 @@ function FavoritesAlert({ data, favorites }) {
                   <span className="font-medium text-umd-black">
                     {p.hall.replace(' Dining Hall', '')}
                   </span>
-                  <span className="text-umd-gray-dark">{p.meals.join(' & ')}</span>
+                  <span className="text-umd-gray-dark">{p.meals.map((meal) => t(meal)).join(' · ')}</span>
                 </span>
               ))}
             </div>
@@ -350,11 +349,12 @@ function FavoritesAlert({ data, favorites }) {
 }
 
 function MenuSkeleton({ showWakeMessage = false }) {
+  const { t } = useLanguage();
   return (
     <div className="space-y-5">
       {showWakeMessage && (
         <p role="status" className="text-sm text-umd-body">
-          The menu server is waking up after being idle. This can take about a minute on the free plan.
+          {t("The menu server is waking up after being idle. This can take about a minute on the free plan.")}
         </p>
       )}
       <div className="flex items-center justify-between">
@@ -382,6 +382,7 @@ function MenuSkeleton({ showWakeMessage = false }) {
 }
 
 function SearchBar({ value, onChange }) {
+  const { t } = useLanguage();
   return (
     <div className="relative">
       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-umd-gray-dark">
@@ -393,14 +394,14 @@ function SearchBar({ value, onChange }) {
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search the menu..."
+        placeholder={t("Search the menu...")}
         className="w-full bg-white dark:bg-[#1c1c1c] text-umd-black border border-umd-gray rounded-lg pl-9 pr-9 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red focus:border-transparent"
       />
       {value && (
         <button
           onClick={() => onChange('')}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-umd-gray-dark hover:text-umd-red"
-          aria-label="Clear search"
+          aria-label={t("Clear search")}
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -412,6 +413,7 @@ function SearchBar({ value, onChange }) {
 }
 
 function SearchResults({ data, query, includeTags, excludeTags, favorites, onToggleFav, summaries, onOpenReviews }) {
+  const { t } = useLanguage();
   const q = query.trim().toLowerCase();
 
   // One section per dining hall; within a hall the item is identical across
@@ -448,7 +450,7 @@ function SearchResults({ data, query, includeTags, excludeTags, favorites, onTog
   if (total === 0) {
     return (
       <div className="text-center py-10 text-umd-body text-sm">
-        No menu items match "{query}" today.
+        {t('No menu items match "{query}" today.', { query })}
       </div>
     );
   }
@@ -456,7 +458,7 @@ function SearchResults({ data, query, includeTags, excludeTags, favorites, onTog
   return (
     <div className="space-y-4">
       <div className="text-xs text-umd-body">
-        <span className="font-semibold text-umd-black">{total}</span> item{total === 1 ? '' : 's'} match "{query}"
+        {t(total === 1 ? '{count} item matches "{query}"' : '{count} items match "{query}"', { count: total, query })}
       </div>
       {groups.map((g) => (
         <div key={g.hall} className="space-y-1.5">
@@ -471,7 +473,7 @@ function SearchResults({ data, query, includeTags, excludeTags, favorites, onTog
                     <button
                       onClick={() => onToggleFav(item.name)}
                       className="flex-shrink-0 p-0.5 transition-colors"
-                      title={isFav ? 'Remove from favorites' : 'Add to favorites'}
+                      title={t(isFav ? 'Remove from favorites' : 'Add to favorites')}
                     >
                       <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill={isFav ? '#e21833' : 'none'} stroke={isFav ? '#e21833' : '#d1d5db'} strokeWidth={2}>
                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
@@ -504,6 +506,7 @@ function SearchResults({ data, query, includeTags, excludeTags, favorites, onTog
 }
 
 function FavoritesModal({ favorites, onRemove, onClose }) {
+  const { t } = useLanguage();
   const toast = useToast();
   const sorted = useMemo(() => [...favorites].sort(), [favorites]);
   const [notifyOn, setNotifyOn] = useState(() => getNotifyPref() === 'on');
@@ -523,7 +526,7 @@ function FavoritesModal({ favorites, onRemove, onClose }) {
     }
     const granted = await requestNotifyPermission();
     if (!granted) {
-      toast('Notifications are blocked. Enable them in Settings for TerpDining.');
+      toast(t('Notifications are blocked. Enable them in Settings for TerpDining.'));
       return;
     }
     setNotifyOn(true);
@@ -536,8 +539,8 @@ function FavoritesModal({ favorites, onRemove, onClose }) {
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative bg-white dark:bg-[#1c1c1c] rounded-2xl shadow-2xl w-full max-w-xs max-h-[70vh] flex flex-col">
         <div className="flex items-center justify-between px-4 py-3 border-b border-umd-gray">
-          <span className="text-base font-bold text-umd-black">Favorites ({sorted.length})</span>
-          <button onClick={onClose} className="text-umd-gray-dark hover:text-umd-red p-1 rounded-lg hover:bg-umd-gray-light transition-colors" aria-label="Close">
+          <span className="text-base font-bold text-umd-black">{t('Favorites ({count})', { count: sorted.length })}</span>
+          <button onClick={onClose} className="text-umd-gray-dark hover:text-umd-red p-1 rounded-lg hover:bg-umd-gray-light transition-colors" aria-label={t("Close")}>
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -547,12 +550,13 @@ function FavoritesModal({ favorites, onRemove, onClose }) {
         {isNativeApp() && (
           <div className="px-4 py-3 border-b border-umd-gray flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-umd-black">Notify me</div>
-              <div className="text-xs text-umd-body">Get an alert when a favorite is being served</div>
+              <div className="text-sm font-semibold text-umd-black">{t("Notify me")}</div>
+              <div className="text-xs text-umd-body">{t("Get an alert when a favorite is being served")}</div>
             </div>
             <button
               type="button"
               role="switch"
+              aria-label={t("Notify me")}
               aria-checked={notifyOn}
               onClick={toggleNotify}
               className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${notifyOn ? 'bg-umd-red' : 'bg-gray-300 dark:bg-gray-600'}`}
@@ -563,13 +567,13 @@ function FavoritesModal({ favorites, onRemove, onClose }) {
         )}
 
         {sorted.length === 0 ? (
-          <p className="text-sm text-umd-body text-center px-6 py-8">No favorites yet. Tap the heart next to any menu item to add it.</p>
+          <p className="text-sm text-umd-body text-center px-6 py-8">{t("No favorites yet. Tap the heart next to any menu item to add it.")}</p>
         ) : (
           <div className="overflow-y-auto divide-y divide-umd-gray-light px-4">
             {sorted.map((name) => (
               <div key={name} className="flex items-center justify-between py-2.5 gap-2">
                 <span className="text-sm text-umd-black min-w-0 truncate">{name}</span>
-                <button onClick={() => onRemove(name)} className="text-umd-gray-dark hover:text-red-500 p-1 shrink-0" title="Remove">
+                <button onClick={() => onRemove(name)} className="text-umd-gray-dark hover:text-red-500 p-1 shrink-0" title={t("Remove")}>
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                   </svg>
@@ -584,6 +588,7 @@ function FavoritesModal({ favorites, onRemove, onClose }) {
 }
 
 export default function MenuPage() {
+  const { t, locale } = useLanguage();
   const today = localDateStr();
   const maxDate = (() => {
     const d = new Date();
@@ -685,7 +690,7 @@ export default function MenuPage() {
     setNotifyPref(granted);
     if (granted) {
       await scheduleUpcomingFavoriteNotifications(nextFavorites);
-      toast("You'll get an alert when a favorite is being served");
+      toast(t("You'll get an alert when a favorite is being served"));
     }
   }
 
@@ -698,7 +703,7 @@ export default function MenuPage() {
         return next;
       });
       if (!had) {
-        toast("Favorites won't be saved unless you sign in");
+        toast(t("Favorites won't be saved unless you sign in"));
         maybeAskNotifyPermission(new Set([...favorites, name]));
       }
       return;
@@ -709,7 +714,7 @@ export default function MenuPage() {
       await refreshFavorites();
       if (!had) maybeAskNotifyPermission(new Set([...favorites, name]));
     } catch {
-      toast(`Couldn't ${had ? 'remove' : 'save'} favorite. Check your connection.`);
+      toast(t(had ? "Couldn't remove favorite. Check your connection." : "Couldn't save favorite. Check your connection."));
     }
   }
 
@@ -726,7 +731,7 @@ export default function MenuPage() {
       await apiDelete(`/api/favorites/${encodeURIComponent(name)}`);
       await refreshFavorites();
     } catch {
-      toast("Couldn't remove favorite. Check your connection.");
+      toast(t("Couldn't remove favorite. Check your connection."));
     }
   }
 
@@ -850,33 +855,33 @@ export default function MenuPage() {
     <div className="umd-container px-4 py-6 space-y-5">
       {!loading && menuResult?.stale && (
         <p role="status" className="text-sm text-umd-body">
-          Showing this device’s saved menu while the server reconnects.
+          {t("Showing this device’s saved menu while the server reconnects.")}
         </p>
       )}
       {loading ? (
         <MenuSkeleton showWakeMessage={showWakeMessage} />
       ) : menuError ? (
         <div className="py-16 text-center space-y-4">
-          <h2 className="text-2xl umd-hero-title">Unable to load the menu</h2>
-          <p role="alert" className="text-sm text-umd-body">{menuError}</p>
-          <button onClick={() => setMenuAttempt((value) => value + 1)} className="min-h-11 px-4 py-2 rounded-lg bg-umd-red text-white font-semibold">Try again</button>
+          <h2 className="text-2xl umd-hero-title">{t("Unable to load the menu")}</h2>
+          <p role="alert" className="text-sm text-umd-body">{t(menuError)}</p>
+          <button onClick={() => setMenuAttempt((value) => value + 1)} className="min-h-11 px-4 py-2 rounded-lg bg-umd-red text-white font-semibold">{t("Try again")}</button>
         </div>
       ) : !data || hallsWithData.length === 0 ? (
         <div className="flex flex-col items-center text-center py-16 px-4">
           <div className="text-6xl mb-4">🐢</div>
           <h2 className="text-2xl umd-hero-title text-umd-black mb-2">
-            {tooFarAhead ? 'No Menu' : 'Terps are enjoying their summer!'}
+            {t(tooFarAhead ? 'No Menu' : 'Terps are enjoying their break!')}
           </h2>
           <p className="text-umd-body text-sm max-w-md mb-6">
             {tooFarAhead ? (
-              'UMD has not posted menus for this date.'
+              t('UMD has not posted menus for this date.')
             ) : date === today ? (
               <>
-                No menus posted for today <span className="font-semibold text-umd-black"></span>. See you during the semester!
+                {t('No menus posted for today.')}
               </>
             ) : (
               <>
-                No menus posted for this day <span className="font-semibold text-umd-black"></span>. See you during the semester!
+                {t('No menus posted for this day.')}
               </>
             )}
           </p>
@@ -889,14 +894,14 @@ export default function MenuPage() {
                 setDate(localDateStr(d));
               }}
               className="p-2 rounded-lg hover:bg-umd-gray-light transition-colors"
-              title="Previous day"
+              title={t("Previous day")}
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
             </button>
             <input
-              type="date"
+              type="date" aria-label={t("Menu date")}
               value={date}
               max={maxDate}
               onChange={(e) => { if (e.target.value) setDate(e.target.value); }}
@@ -909,7 +914,7 @@ export default function MenuPage() {
                 setDate(localDateStr(d));
               }}
               className="p-2 rounded-lg hover:bg-umd-gray-light transition-colors"
-              title="Next day"
+              title={t("Next day")}
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -922,19 +927,19 @@ export default function MenuPage() {
               onClick={() => setDate(today)}
               className="px-4 py-2 rounded-lg text-sm font-semibold bg-umd-red text-white hover:bg-umd-red-dark transition-colors"
             >
-              Back to today
+              {t("Back to today")}
             </button>
           )}
         </div>
       ) : !activeHall ? (
         <div className="flex flex-col items-center py-16 px-4 text-center">
           <div className="text-5xl mb-4">🐢</div>
-          <h1 className="text-3xl sm:text-4xl umd-hero-title text-umd-black mb-2 text-balance">{formatDisplayDate(date, today)}</h1>
-          <p className="text-umd-body text-sm mb-8">Pick a dining hall to see what's cooking</p>
+          <h1 className="text-3xl sm:text-4xl umd-hero-title text-umd-black mb-2 text-balance">{formatDisplayDate(date, today, locale, t)}</h1>
+          <p className="text-umd-body text-sm mb-8">{t("Pick a dining hall to see what's cooking")}</p>
           <div className="flex flex-wrap gap-3 justify-center">
             {halls.map((h) => {
               const closed = !data.halls[h];
-              const hours = !closed ? hallHoursLabel(Object.keys(data.halls[h])) : null;
+              const hours = !closed ? hallHoursLabel(Object.keys(data.halls[h]), locale) : null;
               return (
                 <button key={h} onClick={() => setActiveHall(h)}
                   className={`px-6 py-4 rounded-xl text-base font-bold umd-card transition-colors ${
@@ -942,7 +947,7 @@ export default function MenuPage() {
                   }`}>
                   {h}
                   {closed ? (
-                    <span className="block text-[11px] font-medium text-umd-gray-dark mt-0.5">No menu today</span>
+                    <span className="block text-[11px] font-medium text-umd-gray-dark mt-0.5">{t("No menu today")}</span>
                   ) : hours && (
                     <span className="block text-[11px] font-medium text-umd-gray-dark mt-0.5">{hours}</span>
                   )}
@@ -954,7 +959,7 @@ export default function MenuPage() {
       ) : (
         <>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <h1 className="text-2xl sm:text-4xl umd-hero-title text-umd-black">{formatDisplayDate(date, today)}</h1>
+            <h1 className="text-2xl sm:text-4xl umd-hero-title text-umd-black">{formatDisplayDate(date, today, locale, t)}</h1>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 onClick={() => {
@@ -962,20 +967,22 @@ export default function MenuPage() {
                   d.setDate(d.getDate() - 1);
                   setDate(localDateStr(d));
                 }}
+                aria-label={t("Previous day")}
                 className="p-1.5 sm:p-2 rounded-lg transition-colors hover:bg-umd-gray-light">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
               </button>
-              <input type="date" value={date} max={maxDate}
+              <input type="date" aria-label={t("Menu date")} value={date} max={maxDate}
                 onChange={(e) => { if (e.target.value) setDate(e.target.value); }}
                 className="bg-white dark:bg-[#1c1c1c] text-umd-black border border-umd-gray rounded-lg px-2 sm:px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-umd-red" />
               <button onClick={() => { const d = new Date(date + 'T12:00:00'); d.setDate(d.getDate() + 1); setDate(localDateStr(d)); }}
+                aria-label={t("Next day")}
                 className="p-1.5 sm:p-2 hover:bg-umd-gray-light rounded-lg transition-colors">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
               </button>
               {date !== today && (
-                <button onClick={() => setDate(today)} className="text-xs text-umd-red font-semibold hover:underline ml-1">Return to today</button>
+                <button onClick={() => setDate(today)} className="text-xs text-umd-red font-semibold hover:underline ml-1">{t("Return to today")}</button>
               )}
             </div>
           </div>
@@ -983,7 +990,7 @@ export default function MenuPage() {
           <div className="flex flex-wrap gap-2">
             {halls.map((h) => {
               const hOpen = data.halls[h];
-              const hHours = hOpen ? hallHoursLabel(Object.keys(data.halls[h])) : null;
+              const hHours = hOpen ? hallHoursLabel(Object.keys(data.halls[h]), locale) : null;
               const active = activeHall === h;
               return (
                 <button key={h} onClick={() => setActiveHall(h)}
@@ -996,7 +1003,7 @@ export default function MenuPage() {
                       <span className={`block text-[10px] font-medium mt-0.5 ${active ? 'text-white/80' : 'text-umd-gray-dark'}`}>{hHours}</span>
                     )
                   ) : (
-                    <span className={`block text-[10px] font-medium mt-0.5 ${active ? 'text-white/80' : 'text-umd-gray-dark'}`}>No menu today</span>
+                    <span className={`block text-[10px] font-medium mt-0.5 ${active ? 'text-white/80' : 'text-umd-gray-dark'}`}>{t("No menu today")}</span>
                   )}
                 </button>
               );
@@ -1006,14 +1013,14 @@ export default function MenuPage() {
           {!hallHasData ? (
             <div className="flex flex-col items-center text-center py-16 px-4">
               <div className="text-6xl mb-4">🐢</div>
-              <h2 className="text-2xl umd-hero-title text-umd-black mb-2">No menu data available</h2>
+              <h2 className="text-2xl umd-hero-title text-umd-black mb-2">{t("No menu data available")}</h2>
               <p className="text-umd-body text-sm max-w-md">
-                Menu data isn’t available for <span className="font-semibold text-umd-black">{activeHall}</span> on
-                this date. Try another date or dining hall.
+                {t('Menu data isn’t available for {hall} on this date. Try another date or dining hall.', { hall: activeHall })}
               </p>
             </div>
           ) : (
             <>
+              <p className="text-xs text-umd-body">{t('Dish and station names are shown as published by UMD. Search using these names.')}</p>
               <SearchBar value={searchQuery} onChange={setSearchQuery} />
 
               {searchQuery.trim() ? (
@@ -1040,10 +1047,10 @@ export default function MenuPage() {
                             className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
                               activeMeal === m ? 'bg-umd-red text-white' : 'bg-umd-gray-light text-umd-body hover:bg-umd-gray'
                             }`}
-                            title={serving ? 'Serving now' : undefined}>
+                            title={serving ? t('Serving now') : undefined}>
                             {serving && <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />}
-                            {m}
-                            <span className="font-normal opacity-70">{mealTimeLabel(m)}</span>
+                            {t(m)}
+                            <span className="font-normal opacity-70">{mealTimeLabel(m, locale)}</span>
                           </button>
                         );
                       })}
@@ -1057,7 +1064,7 @@ export default function MenuPage() {
                   <div className="flex items-center justify-between">
                     <div className="text-xs text-umd-body">
                       {(includeTags.length > 0 || excludeTags.length > 0) && (
-                        <>Showing <span className="font-semibold text-umd-black">{filteredCount}</span> items matching filters</>
+                        <>{t('Showing {count} items matching filters', { count: filteredCount })}</>
                       )}
                     </div>
                     {Object.keys(filteredStations).length > 1 && (
@@ -1066,13 +1073,13 @@ export default function MenuPage() {
                           onClick={() => setExpandSignal((s) => ({ version: s.version + 1, open: true }))}
                           className="text-xs text-umd-body hover:text-umd-red hover:underline"
                         >
-                          Expand all
+                          {t("Expand all")}
                         </button>
                         <button
                           onClick={() => setExpandSignal((s) => ({ version: s.version + 1, open: false }))}
                           className="text-xs text-umd-body hover:text-umd-red hover:underline"
                         >
-                          Collapse all
+                          {t("Collapse all")}
                         </button>
                       </div>
                     )}
@@ -1087,7 +1094,7 @@ export default function MenuPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-8 text-umd-body text-sm">No items match the current filters.</div>
+                    <div className="text-center py-8 text-umd-body text-sm">{t("No items match the current filters.")}</div>
                   )}
                 </>
               )}
