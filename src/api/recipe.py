@@ -17,7 +17,7 @@ from src.db.models import get_connection
 router = APIRouter(prefix="/api", tags=["recipe"])
 
 GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
-DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_REASONING_EFFORT = "low"
 _llm = None
 log = logging.getLogger(__name__)
