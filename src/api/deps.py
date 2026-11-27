@@ -35,6 +35,28 @@ def create_access_token(data: dict[str, Any]) -> str:
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
+# Record activity at most this often per user, so ordinary requests don't
+# each cost a database write.
+LAST_SEEN_INTERVAL = timedelta(minutes=30)
+
+
+def _touch_last_seen(conn, row) -> None:
+    """Update users.last_seen_at when it is missing or older than the interval."""
+    now = datetime.now(timezone.utc)
+    previous = row["last_seen_at"]
+    if previous:
+        try:
+            if now - datetime.fromisoformat(previous) < LAST_SEEN_INTERVAL:
+                return
+        except ValueError:
+            pass
+    try:
+        conn.execute("UPDATE users SET last_seen_at = ? WHERE id = ?", (now.isoformat(), row["id"]))
+        conn.commit()
+    except Exception:  # activity tracking must never break a real request
+        conn.rollback()
+
+
 def get_current_user(
     creds: HTTPAuthorizationCredentials = Depends(_bearer),
     conn=Depends(get_db),
@@ -49,9 +71,12 @@ def get_current_user(
     except (JWTError, ValueError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
 
-    row = conn.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = conn.execute(
+        "SELECT id, email, last_seen_at FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
     if row is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    _touch_last_seen(conn, row)
     return {"id": row["id"], "email": row["email"]}
 
 
@@ -74,7 +99,10 @@ def get_current_user_optional(
     except (JWTError, ValueError):
         return None
 
-    row = conn.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
+    row = conn.execute(
+        "SELECT id, email, last_seen_at FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
     if row is None:
         return None
+    _touch_last_seen(conn, row)
     return {"id": row["id"], "email": row["email"]}

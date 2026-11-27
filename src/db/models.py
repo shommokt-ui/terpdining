@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS users (
     email         TEXT    NOT NULL UNIQUE,
     password_hash TEXT    NOT NULL,
     display_name  TEXT,
-    created_at    TEXT    NOT NULL
+    created_at    TEXT    NOT NULL,
+    last_seen_at  TEXT
 );
 
 CREATE TABLE IF NOT EXISTS user_recipe_usage (
@@ -267,7 +268,8 @@ CREATE TABLE IF NOT EXISTS users (
     email         TEXT   NOT NULL UNIQUE,
     password_hash TEXT   NOT NULL,
     display_name  TEXT,
-    created_at    TEXT   NOT NULL
+    created_at    TEXT   NOT NULL,
+    last_seen_at  TEXT
 );
 
 CREATE TABLE IF NOT EXISTS user_recipe_usage (
@@ -428,6 +430,19 @@ def init_db(conn) -> None:
     conn.commit()
     if not is_postgres(conn):
         _ensure_portion_label_column(conn)
+    _ensure_last_seen_column(conn)
+
+
+def _ensure_last_seen_column(conn) -> None:
+    """Migration for DBs created before users.last_seen_at existed."""
+    if is_postgres(conn):
+        conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TEXT")
+        conn.commit()
+        return
+    cols = [row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()]
+    if cols and "last_seen_at" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN last_seen_at TEXT")
+        conn.commit()
 
 
 def _ensure_portion_label_column(conn) -> None:

@@ -25,6 +25,13 @@ import TermsOfUsePage from './pages/TermsOfUsePage';
 // The Markdown renderer is only needed for recipes; keep it out of startup.
 const RecipePage = lazy(() => import('./pages/RecipePage'));
 
+// Owner-only stats page. It exists only when VITE_ADMIN_PATH is set at build
+// time (never commit it), its code loads only when visited, and the server
+// still refuses anyone not in ADMIN_EMAILS.
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const rawAdminPath = (import.meta.env.VITE_ADMIN_PATH || '').trim().replace(/^\/+|\/+$/g, '');
+const ADMIN_PATH = rawAdminPath ? `/${rawAdminPath}` : null;
+
 function SessionNavigation({ children }) {
   const { user } = useAuth();
   const { language } = useLanguage();
@@ -55,7 +62,8 @@ function AppRoutes() {
     </div>
   );
 
-  const hideNavbar = location.pathname === '/login';
+  const onAdminPage = ADMIN_PATH !== null && location.pathname === ADMIN_PATH;
+  const hideNavbar = location.pathname === '/login' || onAdminPage;
 
   return (
     <>
@@ -74,11 +82,12 @@ function AppRoutes() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/terms" element={<TermsOfUsePage />} />
+        {ADMIN_PATH && <Route path={ADMIN_PATH} element={<AdminPage />} />}
         <Route path="*" element={<Navigate to="/menu" replace />} />
       </Routes>
       </Suspense>
       </div>
-      <BottomNav />
+      {!onAdminPage && <BottomNav />}
     </>
   );
 }

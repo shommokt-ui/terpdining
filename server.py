@@ -40,6 +40,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.api.admin import router as admin_router
 from src.api.auth import router as auth_router
 from src.api.favorites import router as favorites_router
 from src.api.menu_browse import router as menu_router
@@ -126,6 +127,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(admin_router)
 app.include_router(auth_router)
 app.include_router(favorites_router)
 app.include_router(menu_router)
