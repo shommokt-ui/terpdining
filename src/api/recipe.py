@@ -18,6 +18,7 @@ router = APIRouter(prefix="/api", tags=["recipe"])
 
 GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_REASONING_EFFORT = "low"
 _llm = None
 log = logging.getLogger(__name__)
 
@@ -39,6 +40,9 @@ def _get_llm():
             base_url=GEMINI_OPENAI_BASE_URL,
             temperature=0.7,
             max_tokens=700,
+            # Picking two combos from a list doesn't need long deliberation, and
+            # Flash models think by default, which was most of the wait.
+            reasoning_effort=(os.getenv("GEMINI_REASONING_EFFORT") or "").strip() or DEFAULT_REASONING_EFFORT,
             timeout=30,
             max_retries=1,
         )
@@ -112,7 +116,7 @@ def _fetch_available_items(hall: str, meal: str, dt: str) -> tuple[str, str]:
     conn = get_connection()
     try:
         _QUERY = """\
-            SELECT fi.name, me.station, fn.ingredients, fn.calories,
+            SELECT fi.id, fi.name, me.station, fn.calories,
                    fn.protein_g, fn.total_fat_g, fn.total_carbs_g,
                    fn.serving_size
             FROM menu_entries me
@@ -152,27 +156,36 @@ def _fetch_available_items(hall: str, meal: str, dt: str) -> tuple[str, str]:
         if not rows:
             return ("", dt)
 
+        # Full UMD ingredient lists made this prompt ~36k tokens (about 78% of
+        # it) and slowed every request. Dietary/allergen tags carry what the
+        # model actually needs for goals like "vegan" or "no dairy".
+        ids = sorted({r["id"] for r in rows})
+        placeholders = ",".join("?" * len(ids))
+        tags: dict[int, list[str]] = {}
+        for t in conn.execute(
+            f"SELECT food_item_id, tag FROM food_item_tags WHERE food_item_id IN ({placeholders}) "
+            "ORDER BY food_item_id, tag",
+            ids,
+        ).fetchall():
+            tags.setdefault(t["food_item_id"], []).append(t["tag"].lower())
+
         lines = []
         current_station = None
         for r in rows:
             if r["station"] != current_station:
                 current_station = r["station"]
                 lines.append(f"\n## {current_station}")
-            macros = ""
+            parts = [r["name"]]
             if r["calories"] is not None:
-                macros = (
-                    f" | {r['calories']} cal, "
-                    f"{r['protein_g'] or 0}g protein, "
-                    f"{r['total_fat_g'] or 0}g fat, "
-                    f"{r['total_carbs_g'] or 0}g carbs"
+                parts.append(
+                    f"{r['calories']} cal, {r['protein_g'] or 0}g P, "
+                    f"{r['total_fat_g'] or 0}g F, {r['total_carbs_g'] or 0}g C"
                 )
-            serving = ""
             if r["serving_size"]:
-                serving = f" | Serving: {r['serving_size']}"
-            ingredients = ""
-            if r["ingredients"]:
-                ingredients = f"\n  Ingredients: {r['ingredients']}"
-            lines.append(f"- **{r['name']}**{macros}{serving}{ingredients}")
+                parts.append(r["serving_size"])
+            if tags.get(r["id"]):
+                parts.append(", ".join(tags[r["id"]]))
+            lines.append("- " + " | ".join(parts))
 
         return ("\n".join(lines), used_date)
     finally:
@@ -195,6 +208,8 @@ You help students create delicious meals and recipe combinations using the ingre
 8. Keep suggestions practical — students are assembling these at a dining hall, not cooking in a kitchen.
 
 ## Available Menu Items for {hall} — {meal} on {date}
+Each line: item name | calories, grams of protein (P), fat (F), carbs (C) per serving | serving size | dietary and allergen tags.
+Only rely on the tags for dietary needs; treat an item with no tags as unknown, not as allergen-free.
 {menu_items}
 """
 

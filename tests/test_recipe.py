@@ -55,6 +55,33 @@ def test_gemini_client_uses_google_endpoint_and_key(monkeypatch):
     assert calls[0]['api_key'] == 'test-only-gemini-key'
     assert calls[0]['base_url'] == recipe.GEMINI_OPENAI_BASE_URL
     assert calls[0]['model'] == 'gemini-3.8-flash'
+    assert calls[0]['reasoning_effort'] == 'low'
+
+
+def test_menu_prompt_uses_tags_not_ingredient_lists(db):
+    from src.api.recipe import _fetch_available_items
+    from tests.conftest import seed_food
+
+    food_id = seed_food(db, name='Tofu Stir Fry', calories=210, protein=12.0, fat=8.0, carbs=20.0)
+    db.execute(
+        "UPDATE food_nutrition SET ingredients = ?, serving_size = ? WHERE food_item_id = ?",
+        ('Tofu (soybeans, water, calcium sulfate), soy sauce (wheat)', '4 oz', food_id),
+    )
+    hall_id = db.execute("SELECT id FROM dining_halls ORDER BY id LIMIT 1").fetchone()['id']
+    hall_name = db.execute("SELECT name FROM dining_halls WHERE id = ?", (hall_id,)).fetchone()['name']
+    db.execute(
+        "INSERT INTO menu_entries (hall_id, date, meal, station, food_item_id, scraped_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (hall_id, '2026-11-26', 'Lunch', 'Wok', food_id, '2026-11-26T00:00:00+00:00'),
+    )
+    for tag in ('vegan', 'Contains soy'):
+        db.execute("INSERT INTO food_item_tags (food_item_id, tag) VALUES (?, ?)", (food_id, tag))
+    db.commit()
+
+    text, used = _fetch_available_items(hall_name, 'Lunch', '2026-11-26')
+    assert used == '2026-11-26'
+    assert '## Wok' in text
+    assert '- Tofu Stir Fry | 210 cal, 12.0g P, 8.0g F, 20.0g C | 4 oz | contains soy, vegan' in text
+    assert 'calcium sulfate' not in text
 
 
 def test_failed_follow_up_removes_unsent_message(
